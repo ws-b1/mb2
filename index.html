@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" manifest="cache.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PS4 Exploit Host - 11.00 to 13.00</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+    <div class="brand">
+        <div class="logo">P4</div>
+        <div>
+            <h1>PS4&nbsp;EXPLOIT&nbsp;HOST</h1>
+            <small>WebKit&nbsp;&middot;&nbsp;Firmware&nbsp;11.00&nbsp;&ndash;&nbsp;13.00</small>
+        </div>
+    </div>
+    <div class="version-chip">v3.0</div>
+</div>
+
+<div class="panel scan">
+    <div class="panel-title">Firmware Detection</div>
+    <div class="status-wrap">
+        <span class="status-dot" id="dot"></span>
+        <div id="msgs" class="status-text loading">Initializing&hellip;</div>
+    </div>
+    <div class="btn-row">
+        <button class="btn" id="launchBtn" disabled>Starting&hellip;</button>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">Supported Firmware</div>
+    <div class="chips">
+        <span class="chip prime">11.00</span>
+        <span class="chip">11.50</span>
+        <span class="chip">11.52</span>
+        <span class="chip">12.00</span>
+        <span class="chip">12.02</span>
+        <span class="chip">12.50</span>
+        <span class="chip">12.52</span>
+        <span class="chip">13.00</span>
+    </div>
+    <p class="note">Selection is automatic &mdash; the correct WebKit chain is chosen from the system version: <b>Lapse</b> (11.00 &ndash; 12.02) or <b>Poops</b> (12.50 &ndash; 13.00).</p>
+</div>
+
+<div class="panel">
+    <div class="panel-title">How To Use</div>
+    <div class="steps">
+        <div class="step">
+            <div class="step-num"></div>
+            <div><b>Open this page in the PS4 browser</b><span>Make sure your console is on a supported firmware (11.00 &ndash; 13.00).</span></div>
+        </div>
+        <div class="step">
+            <div class="step-num"></div>
+            <div><b>Wait for the first load to finish</b><span>The page caches itself &mdash; the exploit is then available even without the host server.</span></div>
+        </div>
+        <div class="step">
+            <div class="step-num"></div>
+            <div><b>Launch</b><span>Firmware is detected automatically and the right chain starts by itself.</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="footer">PlayStation&nbsp;4 &middot; Exploit&nbsp;Host &middot; Works&nbsp;offline&nbsp;after&nbsp;first&nbsp;load</div>
+
+<script>
+    var msgs = document.getElementById('msgs');
+    var dot = document.getElementById('dot');
+    var launchBtn = document.getElementById('launchBtn');
+
+    function updateStatus(msg) {
+        msgs.innerHTML = msg;
+    }
+
+    function setClass(c) {
+        msgs.className = 'status-text ' + (c || '');
+    }
+
+    function setDot(c) {
+        if (dot) dot.style.background = c;
+    }
+
+    var target = null;
+
+    function go() {
+        if (target) {
+            try { window.location.replace(target); } catch (e) {}
+        }
+    }
+
+    // ========== cache ==========
+    var appCache = window.applicationCache;
+    if (appCache) {
+        appCache.addEventListener('updateready', function() {
+            try { appCache.swapCache(); } catch (e) {}
+            updateStatus('Update ready &mdash; reloading&hellip;');
+            setTimeout(function() { location.reload(); }, 500);
+        }, false);
+
+        appCache.addEventListener('cached', function() {
+            updateStatus('Cache installed &mdash; ready.');
+        }, false);
+
+        appCache.addEventListener('noupdate', function() {
+            updateStatus('Cache ready &mdash; running.');
+        }, false);
+
+        appCache.addEventListener('error', function() {
+            updateStatus('Cache warning &mdash; continuing anyway&hellip;');
+        }, false);
+    }
+
+    // ========== firmware detection ==========
+    var uaFull = navigator.userAgent;
+    var match = uaFull.match(/PlayStation 4[ \/](\d+)\.(\d+)/i);
+    var isPS4 = match !== null;
+    var fwVersion = isPS4 ? match[1] + "." + match[2] : "Unknown";
+    var fwNum = parseFloat(fwVersion);
+    var key = null;
+    var bug = null;
+
+    if (match) {
+        key = match[1] + "." + match[2];
+        fwNum = parseInt(match[1], 10) * 100 + parseInt(match[2], 10);
+    }
+
+    // Manual override: open http://<host>:8080/zrm/?fw=13.00 to force a
+    // firmware when UA parsing fails or you want to pick the chain yourself.
+    var fwOverride = new URLSearchParams(location.search).get("fw");
+    if (fwOverride && /^\d{2}\.\d{2}$/.test(fwOverride)) {
+        key = fwOverride;
+        fwVersion = fwOverride;
+        fwNum = parseInt(fwOverride.slice(0, 2), 10) * 100
+            + parseInt(fwOverride.slice(3, 5), 10);
+        isPS4 = true;
+    }
+
+    if (isPS4) {
+        if (fwNum <= 1202) {
+            bug = "lapse";
+        } else if (fwNum >= 1250) {
+            bug = "poops";
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        if (!isPS4) {
+            updateStatus('This page is for PlayStation&nbsp;4 only.');
+            setClass('error');
+            setDot('#ff6b7d');
+            if (launchBtn) { launchBtn.disabled = true; launchBtn.textContent = 'Unsupported'; }
+            return;
+        }
+
+        if (bug === "lapse") {
+            updateStatus('Detected PS4&nbsp;' + fwVersion + ' &mdash; loading Lapse chain&hellip;');
+            setDot('#1fd8ff');
+            target = 'run_lapse.html?bug=lapse';
+            if (launchBtn) { launchBtn.disabled = false; launchBtn.textContent = 'Launch'; }
+            setTimeout(go, 1500);
+        } else if (bug === "poops") {
+            updateStatus('Detected PS4&nbsp;' + fwVersion + ' &mdash; loading Poops chain&hellip;');
+            setDot('#1fd8ff');
+            // attempts=12: the 12.50/13.00 chains are the least tested, and
+            // the retry loop is bounded and burns/replaces fds safely, so more
+            // attempts raise the win rate without adding instability.
+            target = 'run_poops.html?bug=poops&attempts=12';
+            if (launchBtn) { launchBtn.disabled = false; launchBtn.textContent = 'Launch'; }
+            setTimeout(go, 1500);
+        } else {
+            updateStatus('Unsupported firmware:&nbsp;' + fwVersion);
+            setClass('error');
+            setDot('#ff6b7d');
+            if (launchBtn) { launchBtn.disabled = true; launchBtn.textContent = 'Unsupported'; }
+        }
+    });
+
+    if (launchBtn) {
+        launchBtn.addEventListener('click', go, false);
+    }
+</script>
+</body>
+</html>
